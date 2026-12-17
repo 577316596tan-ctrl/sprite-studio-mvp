@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>一键立绘生成器 · Sprite Studio v1.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- 顶部导航 -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo">✨</span>
+      <div>
+        <h1>一键立绘生成器 <span class="ver-tag">v1.0 MVP</span></h1>
+        <p class="brand-sub">并行双分支解耦工作流 · VLM 反推画风 + 角色锚点 + Seedream 5.5 2K 原生透明立绘</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div id="statusBadge" class="status-pill">正在连接服务…</div>
+      <button id="bindDirBtn" class="btn btn-ghost btn-sm" title="选定一次文件夹，之后一键静默存图到该目录">
+        📂 绑定保存目录
+      </button>
+      <button id="settingsBtn" class="btn btn-outline btn-sm">🔑 口令 / API 设置</button>
+    </div>
+  </header>
+
+  <!-- 三栏工作台 -->
+  <main class="workspace">
+    <!-- 左栏：素材与意图输入 -->
+    <section class="panel panel-left">
+      <div class="panel-header">
+        <span class="step-badge">STEP 1</span>
+        <h2>素材与意图输入</h2>
+      </div>
+
+      <!-- 1. 角色原图 -->
+      <div class="card">
+        <div class="card-title-row">
+          <label class="card-label">1. 角色原图（单人最佳）</label>
+          <div class="card-actions">
+            <button id="cropCharBtn" class="btn btn-ghost btn-xs" disabled>✂️ 裁剪单人主角</button>
+            <button id="clearCharBtn" class="btn btn-ghost btn-xs" disabled>清除</button>
+          </div>
+        </div>
+        <div id="charDropzone" class="dropzone" tabindex="0">
+          <input id="charFileInput" type="file" accept="image/*" hidden />
+          <img id="charPreview" class="drop-preview hidden" alt="角色原图预览" />
+          <div id="charPlaceholder" class="drop-placeholder">
+            <div class="drop-icon">🧑‍🎨</div>
+            <p>点击上传 / 拖拽 / <strong>Ctrl+V 粘贴</strong>角色图</p>
+            <span>如果是双人合影，上传后点右上角「裁剪单人主角」</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 画风选择 -->
+      <div class="card">
+        <div class="card-title-row">
+          <label class="card-label">2. 目标画风锁定</label>
+          <div class="seg-tabs">
+            <button id="tabPreset" class="seg-tab active" data-mode="preset">精选画风</button>
+            <button id="tabCustom" class="seg-tab" data-mode="custom">画风图</button>
+            <button id="tabSame" class="seg-tab" data-mode="same" title="不换画风，100% 沿用角色原图画风，把全部权重留给夸张动作与表情差分">同画风差分</button>
+          </div>
+        </div>
+
+        <!-- 精选画风列表 -->
+        <div id="presetStylePane" class="preset-list"></div>
+
+        <!-- 同画风差分提示 -->
+        <div id="sameStylePane" class="hidden">
+          <div class="inline-note" style="margin-top:0; padding:10px; background:#141722; border:1px solid var(--border); border-radius:9px; color:#cfd6ea;">
+            🎭 <strong>同画风动作/表情差分模式</strong>：100% 沿用角色原图画风与质感，不注入跨画风约束，把最高权重留给夸张动作、半月眼/炸毛等漫画颜艺！
+          </div>
+        </div>
+
+        <!-- 自定义画风参考图 -->
+        <div id="customStylePane" class="hidden">
+          <div id="styleDropzone" class="dropzone dropzone-sm" tabindex="0">
+            <input id="styleFileInput" type="file" accept="image/*" hidden />
+            <img id="stylePreview" class="drop-preview hidden" alt="画风参考图预览" />
+            <div id="stylePlaceholder" class="drop-placeholder">
+              <div class="drop-icon">🎨</div>
+              <p>点击或拖拽上传「画风参考图」</p>
+              <span>VLM 将自动反推纯画风词并严禁串衣</span>
+            </div>
+          </div>
+          <div class="inline-note">提示：传了画风图后，默认开启「双图强迁移 + 防串衣约束」</div>
+        </div>
+      </div>
+
+      <!-- 3. 动作/歌词输入 -->
+      <div class="card">
+        <div class="card-title-row">
+          <label class="card-label" for="rawActionInput">3. 动作 / 表情（支持直接写歌词）</label>
+          <button id="expandActionBtn" class="btn btn-accent-soft btn-xs">✨ AI 扩写为动作</button>
+        </div>
+        <textarea
+          id="rawActionInput"
+          class="textarea"
+          rows="3"
+          placeholder="可直接输入具体动作，或直接贴一句手书歌词/情绪（例如：早上光照在房间 穿上新衬衫 / 跃上任务栏），再点右上角「AI 扩写为动作」"
+        ></textarea>
+      </div>
+
+      <button id="analyzeBtn" class="btn btn-secondary btn-lg btn-block">
+        🧠 ① 并行解析画风与角色锚点（约 ¥0.002）
+      </button>
+    </section>
+
+    <!-- 中栏：可控 AI 工作流大脑 -->
+    <section class="panel panel-mid">
+      <div class="panel-header">
+        <span class="step-badge">STEP 2</span>
+        <h2>可控工作流大脑（拒绝许愿抽卡）</h2>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <label class="card-label" for="charAnchorInput">角色核心锚点（character_anchor）</label>
+          <button id="saveCharAssetBtn" class="btn btn-ghost btn-xs">⭐ 存入角色库</button>
+        </div>
+        <textarea
+          id="charAnchorInput"
+          class="textarea"
+          rows="4"
+          placeholder="点击左侧「① 并行解析」后自动提取角色静态外貌与服饰锚点（不含原图表情/画风），也可手动补充细节如：双腿等长白袜…"
+        ></textarea>
+
+        <!-- 附加物可勾选标签 -->
+        <div id="itemsSection" class="items-box hidden">
+          <div class="items-title">检测到原图附加物 / 伴生元素（点击切换留/去）：</div>
+          <div id="itemsChips" class="chips-wrap"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <label class="card-label" for="stylePromptInput">目标画风与上色（style_prompt）</label>
+          <button id="saveStyleAssetBtn" class="btn btn-ghost btn-xs">⭐ 存入画风库</button>
+        </div>
+        <textarea
+          id="stylePromptInput"
+          class="textarea"
+          rows="3"
+          placeholder="选择精选画风或解析画风图后自动填充，可直接微调"
+        ></textarea>
+
+        <label class="card-label mt-10" for="negStyleInput">画风避坑约束（negative_style）</label>
+        <textarea
+          id="negStyleInput"
+          class="textarea"
+          rows="2"
+          placeholder="避免油润反光、颗粒噪点、外围白光晕等冲突项"
+        ></textarea>
+      </div>
+
+      <div class="card">
+        <label class="card-label" for="actionPromptInput">最终执行动作与表情（最高执行优先级）</label>
+        <textarea
+          id="actionPromptInput"
+          class="textarea"
+          rows="4"
+          placeholder="点击左侧「AI 扩写为动作」或直接手写具体肢体、夸张漫画表情与神态（严禁包含房间/背景物体）"
+        ></textarea>
+
+        <label class="card-label mt-10" for="extraPromptInput">➕ 额外自由约束 / 补充指令（选填）</label>
+        <textarea
+          id="extraPromptInput"
+          class="textarea"
+          rows="2"
+          placeholder="可自由补充任意特别要求，如：双马尾夸张翘起、保留小虎牙、半身构图、特别强调某个配饰细节…"
+        ></textarea>
+      </div>
+
+      <!-- 生成参数与触发区 -->
+      <div class="card gen-controls">
+        <div class="control-row">
+          <label class="toggle-item">
+            <input id="transparentToggle" type="checkbox" checked />
+            <span>原生透明背景 PNG</span>
+          </label>
+          <label class="toggle-item" title="上传了自定义画风参考图时，同时传双图给 Seedream 5.5 增强画风迁移力度">
+            <input id="dualRefToggle" type="checkbox" checked />
+            <span>双图强迁移</span>
+          </label>
+          <label class="size-select-wrap">
+            <span>分辨率</span>
+            <select id="sizeSelect" class="select-sm">
+              <option value="2K" selected>2K 高清（推荐）</option>
+              <option value="1K">1K 快速</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="gen-btn-group">
+          <button id="generateBtn" class="btn btn-primary btn-lg flex-1">
+            🚀 ② 生成 2K 透明 PNG 立绘（约 ¥0.13）
+          </button>
+          <button id="rerollBtn" class="btn btn-outline btn-lg" disabled title="保持全部画风与角色锁不变，直接再抽一张">
+            🔄 同画风重抽
+          </button>
+        </div>
+
+        <details class="prompt-details">
+          <summary>查看实际发给 Seedream 5.5 的最终组装 Prompt</summary>
+          <pre id="finalPromptPreview" class="code-box">生成后将展示完整组装 Prompt…</pre>
+        </details>
+      </div>
+    </section>
+
+    <!-- 右栏：验收预览与本地资产库 -->
+    <section class="panel panel-right">
+      <div class="panel-header">
+        <span class="step-badge">STEP 3</span>
+        <h2>质检验收与本地资产工作台</h2>
+      </div>
+
+      <!-- 预览区 -->
+      <div class="card preview-card">
+        <div class="preview-toolbar">
+          <div class="bg-switcher">
+            <button class="bg-btn active" data-bg="checker">棋盘格</button>
+            <button class="bg-btn" data-bg="black">纯黑底查毛边</button>
+            <button class="bg-btn" data-bg="white">纯白底</button>
+            <button class="bg-btn" data-bg="scene">🖼️ 场景试站位</button>
+          </div>
+          <div id="resultMeta" class="meta-pills"></div>
+        </div>
+
+        <!-- 场景融合辅助栏（切到 scene 时显示） -->
+        <div id="sceneControls" class="scene-bar hidden">
+          <button id="uploadSceneBtn" class="btn btn-outline btn-xs">上传背景场景图</button>
+          <input id="sceneFileInput" type="file" accept="image/*" hidden />
+          <label class="scale-label">
+            立绘缩放 <input id="spriteScaleRange" type="range" min="25" max="160" value="85" />
+            <span id="spriteScaleVal">85%</span>
+          </label>
+          <button id="resetScenePosBtn" class="btn btn-ghost btn-xs">重置位置</button>
+          <span class="scene-hint">💡 直接在画布内拖动立绘试站位</span>
+        </div>
+
+        <div id="stageCanvas" class="stage bg-checker">
+          <img id="sceneBgImg" class="scene-bg hidden" alt="场景底图" />
+          <div id="stageEmpty" class="stage-empty">
+            <div class="empty-emoji">🖼️</div>
+            <p>生成的 2K 透明立绘将展示在这里</p>
+            <span>支持纯黑底一键查白毛边，或传手书背景拖拽试站位</span>
+          </div>
+          <div id="stageLoading" class="stage-loading hidden">
+            <div class="spinner"></div>
+            <p id="loadingText">正在调用 Seedream 5.5 生成 2K 透明立绘…</p>
+          </div>
+          <img id="resultImg" class="result-sprite hidden" alt="立绘成品" draggable="false" />
+        </div>
+
+        <div class="download-bar">
+          <button id="saveAsBtn" class="btn btn-primary flex-1" disabled>
+            💾 另存为到指定路径
+          </button>
+          <button id="quickSaveDirBtn" class="btn btn-secondary" disabled title="一键直接存入已绑定的本地文件夹">
+            ⚡ 存进绑定目录
+          </button>
+        </div>
+      </div>
+
+      <!-- 本地工作台资产库 -->
+      <div class="card assets-card">
+        <div class="card-title-row">
+          <label class="card-label">本地工作台资产库（IndexedDB 零开销）</label>
+          <div class="seg-tabs">
+            <button class="seg-tab active" data-asset-tab="outputs">成品立绘</button>
+            <button class="seg-tab" data-asset-tab="characters">角色卡</button>
+            <button class="seg-tab" data-asset-tab="styles">画风配方</button>
+          </div>
+        </div>
+        <div id="assetList" class="asset-grid">
+          <div class="asset-empty">暂无本地资产，生成立绘或点击「⭐ 存入」即可随时复用</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 前端单人裁剪弹窗 -->
+  <div id="cropModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3>✂️ 框选单人主角（0 算力解决双人合影）</h3>
+        <button id="closeCropModal" class="btn btn-ghost btn-xs">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-tip">在下方原图上按住鼠标左键拖动，框出你要生成的单人主角区域：</p>
+        <div class="crop-stage-wrap">
+          <canvas id="cropCanvas"></canvas>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="resetCropBtn" class="btn btn-ghost">恢复原图</button>
+        <button id="confirmCropBtn" class="btn btn-primary">确认裁剪并使用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 口令与 API Key 设置弹窗 -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>🔑 试用口令与 API 设置</h3>
+        <button id="closeSettingsModal" class="btn btn-ghost btn-xs">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="inviteCodeInput">演示试用口令（保护作者余额防刷）</label>
+          <input id="inviteCodeInput" class="input" type="text" placeholder="例如：tan2026" />
+          <p class="field-hint">本地测试默认口令已在服务端配置，填一次浏览器自动记住。</p>
+        </div>
+        <div class="divider-text">或者（外部重度用户推荐）</div>
+        <div class="form-group">
+          <label for="userApiKeyInput">填写您自己的火山方舟 API Key（无限额度）</label>
+          <input id="userApiKeyInput" class="input" type="password" placeholder="ark-xxxxxxxx..." />
+          <p class="field-hint">仅保存在您当前浏览器的 localStorage 中，直连转发绝不落库。</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="clearSettingsBtn" class="btn btn-ghost">清空自定义 Key</button>
+        <button id="saveSettingsBtn" class="btn btn-primary">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局轻提示 Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
