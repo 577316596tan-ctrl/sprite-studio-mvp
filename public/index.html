@@ -227,6 +227,7 @@
             <button class="bg-btn" data-bg="scene">🖼️ 场景试站位</button>
           </div>
           <div id="resultMeta" class="meta-pills"></div>
+          <button id="zoomBtn" class="btn btn-outline btn-xs" disabled title="全屏放大查看 2K 细节（支持滚轮缩放与拖动）">🔍 放大看细节</button>
         </div>
 
         <!-- 场景融合辅助栏（切到 scene 时显示） -->
@@ -327,6 +328,31 @@
       <div class="modal-footer">
         <button id="clearSettingsBtn" class="btn btn-ghost">清空自定义 Key</button>
         <button id="saveSettingsBtn" class="btn btn-primary">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全屏高清放大看细节 Lightbox -->
+  <div id="zoomModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="zoom-dialog">
+      <div class="zoom-toolbar">
+        <div class="bg-switcher">
+          <button class="zoom-bg-btn active" data-zbg="black">纯黑底查毛边</button>
+          <button class="zoom-bg-btn" data-zbg="checker">棋盘格</button>
+          <button class="zoom-bg-btn" data-zbg="white">纯白底</button>
+        </div>
+        <div class="zoom-controls">
+          <button id="zoomOutBtn" class="btn btn-outline btn-xs">－</button>
+          <span id="zoomPctLabel" class="zoom-pct">100%</span>
+          <button id="zoomInBtn" class="btn btn-outline btn-xs">＋</button>
+          <button id="zoomResetBtn" class="btn btn-ghost btn-xs">重置</button>
+          <span class="scene-hint">滚轮缩放 · 鼠标拖拽看细节</span>
+          <button id="closeZoomModal" class="btn btn-outline btn-xs">✕ 关闭</button>
+        </div>
+      </div>
+      <div id="zoomStage" class="zoom-stage bg-black">
+        <img id="zoomImg" class="zoom-img" alt="高清放大图" draggable="false" />
       </div>
     </div>
   </div>

@@ -451,9 +451,10 @@
       state.detectedItems = data.detected_items || [];
       renderDetectedItems();
 
-      // 如果用户左栏填了歌词/动作但中栏动作还是空的，顺手同步过去
-      if ($('rawActionInput').value.trim() && !$('actionPromptInput').value.trim()) {
-        $('actionPromptInput').value = $('rawActionInput').value.trim();
+      // 始终将左栏最新输入的动作同步到中栏（修复切换新角色/新动作时残留旧词的问题）
+      const rawAct = $('rawActionInput').value.trim();
+      if (rawAct) {
+        $('actionPromptInput').value = rawAct;
       }
 
       showToast(`✅ 并行解析完成（${(data.elapsedMs / 1000).toFixed(1)}s），可微调后直接生图！`);
@@ -507,6 +508,7 @@
       $('saveAsBtn').disabled = false;
       $('quickSaveDirBtn').disabled = false;
       $('rerollBtn').disabled = false;
+      $('zoomBtn').disabled = false;
 
       // 自动归档进本地 IndexedDB 资产库
       await dbPut('outputs', {
@@ -733,6 +735,7 @@
           if (item.action_prompt) $('actionPromptInput').value = item.action_prompt;
           $('saveAsBtn').disabled = false;
           $('quickSaveDirBtn').disabled = false;
+          $('zoomBtn').disabled = false;
           showToast('✅ 已回填该成品立绘与对应参数！');
         } else if (state.assetTab === 'characters') {
           if (item.imageDataUrl) setCharImage(item.imageDataUrl, true);
@@ -769,6 +772,79 @@
     $('sameStylePane').classList.toggle('hidden', mode !== 'same');
   }
 
+  // ========= 全屏高清放大看细节（滚轮 50%-500% + 拖拽平移） =========
+  const zoomState = { scale: 1, x: 0, y: 0, dragging: false, sx: 0, sy: 0 };
+
+  function updateZoomTransform() {
+    $('zoomImg').style.transform = `translate(${zoomState.x}px, ${zoomState.y}px) scale(${zoomState.scale})`;
+    $('zoomPctLabel').textContent = `${Math.round(zoomState.scale * 100)}%`;
+  }
+
+  function openZoomModal() {
+    if (!state.currentResultDataUrl) return;
+    $('zoomImg').src = state.currentResultDataUrl;
+    zoomState.scale = 1;
+    zoomState.x = 0;
+    zoomState.y = 0;
+    updateZoomTransform();
+    $('zoomModal').classList.remove('hidden');
+  }
+
+  function bindZoomEvents() {
+    $('zoomBtn').addEventListener('click', openZoomModal);
+    $('resultImg').addEventListener('dblclick', openZoomModal);
+    $('closeZoomModal').addEventListener('click', () => $('zoomModal').classList.add('hidden'));
+    $('zoomInBtn').addEventListener('click', () => {
+      zoomState.scale = Math.min(5, zoomState.scale + 0.35);
+      updateZoomTransform();
+    });
+    $('zoomOutBtn').addEventListener('click', () => {
+      zoomState.scale = Math.max(0.5, zoomState.scale - 0.35);
+      updateZoomTransform();
+    });
+    $('zoomResetBtn').addEventListener('click', () => {
+      zoomState.scale = 1;
+      zoomState.x = 0;
+      zoomState.y = 0;
+      updateZoomTransform();
+    });
+
+    const stage = $('zoomStage');
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.2 : -0.2;
+      zoomState.scale = Math.min(5, Math.max(0.5, zoomState.scale + delta));
+      updateZoomTransform();
+    }, { passive: false });
+
+    stage.addEventListener('mousedown', (e) => {
+      zoomState.dragging = true;
+      zoomState.sx = e.clientX - zoomState.x;
+      zoomState.sy = e.clientY - zoomState.y;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!zoomState.dragging) return;
+      zoomState.x = e.clientX - zoomState.sx;
+      zoomState.y = e.clientY - zoomState.sy;
+      updateZoomTransform();
+    });
+    window.addEventListener('mouseup', () => {
+      zoomState.dragging = false;
+    });
+
+    document.querySelectorAll('.zoom-bg-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.zoom-bg-btn').forEach((x) => x.classList.toggle('active', x === b));
+        stage.classList.remove('bg-black', 'bg-checker', 'bg-white');
+        stage.classList.add(`bg-${b.dataset.zbg}`);
+      });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') $('zoomModal').classList.add('hidden');
+    });
+  }
+
   // ========= 绑定全部事件 =========
   function bindEvents() {
     setupDropzone($('charDropzone'), $('charFileInput'), async (f) => {
@@ -801,6 +877,7 @@
       b.addEventListener('click', () => switchBgMode(b.dataset.bg));
     });
     bindSceneDragEvents();
+    bindZoomEvents();
 
     $('saveAsBtn').addEventListener('click', handleSaveAs);
     $('bindDirBtn').addEventListener('click', handleBindDir);
