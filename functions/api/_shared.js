@@ -133,8 +133,8 @@ export function assembleSeedreamPrompt({
     : '单人完整全身立绘居中构图，头顶、指尖、飘扬发丝与鞋底四周留出充足安全空白，绝不被画框裁切；纯白无缝纯色背景（#FFFFFF），画面中绝对禁止出现任何地面阴影、场景物体、文字或水印。';
 
   const actionLine = unlock_eye_for_expression
-    ? `【核心动作与表情（最高执行优先级）】：${cleanAction}。请优先大胆完整呈现夸张漫画颜艺与发型动态，不受原图常规眼神或顺毛姿态束缚。`
-    : `【核心动作与表情（最高执行优先级）】：${cleanAction}。严格按上述描述自然呈现动作与神态，不要擅自添加未要求的夸张颜艺。`;
+    ? `【核心动作与表情（最高执行优先级）】：${cleanAction}。`
+    : `【核心动作与表情】：${cleanAction}。`;
 
   const lines = [leadLine, actionLine];
   if (effectiveAnchor) {
