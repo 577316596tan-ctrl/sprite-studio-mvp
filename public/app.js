@@ -28,15 +28,15 @@
     userApiKey: localStorage.getItem('sprite_user_api_key') || ''
   };
 
-  // ========= IndexedDB 本地工作台资产库（零服务器开销） =========
+  // ========= IndexedDB 本地工作台资产库（含持久化保存目录句柄，零服务器开销） =========
   const DB_NAME = 'SpriteStudioDB_v1';
-  const STORES = ['outputs', 'characters', 'styles'];
+  const STORES = ['outputs', 'characters', 'styles', 'meta'];
   let dbPromise = null;
 
   function openDB() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB_NAME, 2);
       req.onupgradeneeded = () => {
         const db = req.result;
         STORES.forEach((s) => {
@@ -49,6 +49,16 @@
       req.onerror = () => reject(req.error);
     });
     return dbPromise;
+  }
+
+  async function dbGet(storeName, id) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).get(id);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
   }
 
   async function dbPut(storeName, record) {
@@ -95,8 +105,17 @@
     toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
   }
 
-  function setLoading(show, text = '正在处理…') {
+  let loadingInterval = null;
+  function setLoading(show, text = '正在处理…', withTimer = false) {
+    clearInterval(loadingInterval);
     $('loadingText').textContent = text;
+    if (show && withTimer) {
+      const start = Date.now();
+      loadingInterval = setInterval(() => {
+        const sec = Math.floor((Date.now() - start) / 1000);
+        $('loadingText').textContent = `${text}（已耗时 ${sec}s）`;
+      }, 1000);
+    }
     $('stageLoading').classList.toggle('hidden', !show);
     $('analyzeBtn').disabled = show;
     $('generateBtn').disabled = show;
@@ -516,7 +535,7 @@
     const removeItems = state.detectedItems.filter((x) => !x.keep).map((x) => x.label);
 
     try {
-      setLoading(true, '🚀 正在调用 Seedream 5.5 生成 2K 原生透明 PNG 立绘（约 8–18 秒）…');
+      setLoading(true, '🚀 正在调用 Seedream 5.5 生成 2K 透明 PNG（通常 20–55 秒）', true);
       const data = await apiPost('/api/generate', {
         characterImage: state.charImageDataUrl,
         styleImage: state.styleMode === 'custom' ? state.styleImageDataUrl : null,
@@ -693,6 +712,19 @@
     showToast(`💾 已下载：${filename}`);
   }
 
+  async function restoreBoundDir() {
+    try {
+      const rec = await dbGet('meta', 'bound_dir');
+      if (rec && rec.handle) {
+        state.boundDirHandle = rec.handle;
+        $('bindDirBtn').textContent = `📂 已记住：${rec.handle.name}`;
+        $('quickSaveDirBtn').textContent = `⚡ 存进「${rec.handle.name}」`;
+      }
+    } catch {
+      // 忽略不支持持久化的旧浏览器
+    }
+  }
+
   async function handleBindDir() {
     if (typeof window.showDirectoryPicker !== 'function') {
       showToast('当前浏览器不支持绑定本地目录，请使用 Chrome / Edge 桌面版，或直接点「另存为」', 4000);
@@ -701,9 +733,10 @@
     try {
       const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
       state.boundDirHandle = dirHandle;
-      $('bindDirBtn').textContent = `📂 已绑定：${dirHandle.name}`;
+      await dbPut('meta', { id: 'bound_dir', handle: dirHandle, updatedAt: Date.now() });
+      $('bindDirBtn').textContent = `📂 已记住：${dirHandle.name}`;
       $('quickSaveDirBtn').textContent = `⚡ 存进「${dirHandle.name}」`;
-      showToast(`📂 已绑定默认保存目录：${dirHandle.name}，后续可一键静默存图！`);
+      showToast(`📂 已永久记住保存目录：${dirHandle.name}（下次重开网页直接一键存！）`);
     } catch (err) {
       if (err.name !== 'AbortError') showToast('绑定目录失败，请重试');
     }
@@ -716,6 +749,17 @@
       if (!state.boundDirHandle) return;
     }
     try {
+      // 若是重开网页后首次写入，向浏览器申请一次免选文件夹的快速授权
+      if (typeof state.boundDirHandle.queryPermission === 'function') {
+        let perm = await state.boundDirHandle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') {
+          perm = await state.boundDirHandle.requestPermission({ mode: 'readwrite' });
+          if (perm !== 'granted') {
+            showToast('未获得文件夹写入权限，请点「允许」或重新绑定目录');
+            return;
+          }
+        }
+      }
       const filename = makeFilename();
       const fileHandle = await state.boundDirHandle.getFileHandle(filename, { create: true });
       const writable = await fileHandle.createWritable();
@@ -1018,4 +1062,5 @@
   bindEvents();
   initHealth();
   renderAssets();
+  restoreBoundDir();
 })();
