@@ -12,7 +12,7 @@
     <div class="brand">
       <span class="brand-logo">✨</span>
       <div>
-        <h1>一键立绘生成器 <span class="ver-tag">v1.1</span></h1>
+        <h1>一键立绘生成器 <span class="ver-tag">v1.1.3</span></h1>
         <p class="brand-sub">并行双分支解耦工作流 · VLM 反推画风 + 角色锚点 + Seedream 5.5 2K 原生透明立绘</p>
       </div>
     </div>
@@ -107,6 +107,7 @@
       <button id="analyzeBtn" class="btn btn-secondary btn-lg btn-block">
         🧠 ① 并行解析画风与角色锚点（约 ¥0.002）
       </button>
+      <div id="leftErrorBar" class="error-inline hidden"></div>
     </section>
 
     <!-- 中栏：可控 AI 工作流大脑 -->
@@ -210,6 +211,7 @@
             🔄 同画风重抽
           </button>
         </div>
+        <div id="genErrorBar" class="error-inline hidden"></div>
 
         <details class="prompt-details">
           <summary>查看实际发给 Seedream 5.5 的最终组装 Prompt</summary>
@@ -266,11 +268,17 @@
 
         <div class="download-bar">
           <button id="saveAsBtn" class="btn btn-primary flex-1" disabled>
-            💾 另存为到指定路径
+            💾 另存为 / 下载 PNG
+          </button>
+          <button id="sharePhotoBtn" class="btn btn-accent-soft hidden" disabled title="在手机端调用系统分享面板直接存入相册">
+            📱 存到手机相册
           </button>
           <button id="quickSaveDirBtn" class="btn btn-secondary" disabled title="一键直接存入已绑定的本地文件夹">
             ⚡ 存进绑定目录
           </button>
+        </div>
+        <div id="mobileSaveHint" class="inline-note hidden" style="text-align:center;">
+          💡 iPhone 也可直接<strong>长按上方立绘 → 存储到“照片”</strong>，完整保留透明背景
         </div>
       </div>
 

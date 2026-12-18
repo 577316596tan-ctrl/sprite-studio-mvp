@@ -23,9 +23,12 @@
     dragStart: { x: 0, y: 0 },
     // 绑定的本地保存目录句柄（File System Access API）
     boundDirHandle: null,
-    // 认证设置
-    inviteCode: localStorage.getItem('sprite_invite_code') || 'tan2026',
-    userApiKey: localStorage.getItem('sprite_user_api_key') || ''
+    // 认证设置（绝不在前端硬编码真实口令，防外人白嫖！）
+    inviteCode: localStorage.getItem('sprite_invite_code') || '',
+    userApiKey: localStorage.getItem('sprite_user_api_key') || '',
+    requiresInviteCode: false,
+    // 标记动作是否刚被 AI 扩写（防止点「并行解析」误覆盖已扩写的动作！）
+    actionWasExpanded: false
   };
 
   // ========= IndexedDB 本地工作台资产库（含持久化保存目录句柄，零服务器开销） =========
@@ -106,14 +109,30 @@
   }
 
   let loadingInterval = null;
-  function setLoading(show, text = '正在处理…', withTimer = false) {
+  let activeBtnRestore = null;
+  function setLoading(show, text = '正在处理…', withTimer = false, targetBtn = null) {
     clearInterval(loadingInterval);
+    if (activeBtnRestore) {
+      activeBtnRestore();
+      activeBtnRestore = null;
+    }
+
     $('loadingText').textContent = text;
+    if (show && targetBtn) {
+      const origText = targetBtn.textContent;
+      activeBtnRestore = () => {
+        targetBtn.textContent = origText;
+      };
+      targetBtn.textContent = `⏳ ${text}`;
+    }
+
     if (show && withTimer) {
       const start = Date.now();
       loadingInterval = setInterval(() => {
         const sec = Math.floor((Date.now() - start) / 1000);
-        $('loadingText').textContent = `${text}（已耗时 ${sec}s）`;
+        const timed = `${text}（已耗时 ${sec}s）`;
+        $('loadingText').textContent = timed;
+        if (targetBtn) targetBtn.textContent = `⏳ ${timed}`;
       }, 1000);
     }
     $('stageLoading').classList.toggle('hidden', !show);
@@ -123,8 +142,45 @@
     $('rerollBtn').disabled = show || !state.currentResultDataUrl;
   }
 
-  // 将上传图片规范压缩（最长边 <= 1536px），既保细节又避免 Serverless 体积超限
-  function fileToResizedDataUrl(file, maxEdge = 1536) {
+  function showInlineError(elId, msg) {
+    const el = $(elId);
+    if (!el) return;
+    if (!msg) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    el.textContent = `❌ ${msg}`;
+    el.classList.remove('hidden');
+  }
+
+  function formatFriendlyError(err) {
+    const raw = (err && err.message) || String(err || '未知错误');
+    if (/524/.test(raw)) {
+      return '云端响应超时 (524)：多图上传或大模型高峰排队耗时偏长，请直接重试一次（生成期间请保持手机屏幕在前台）。';
+    }
+    if (/Failed to fetch|Load failed|NetworkError/i.test(raw)) {
+      return '网络连接中断：可能是手机切屏/锁屏或网络波动导致连接被系统中断，请保持页面在前台后重试。';
+    }
+    if (/401|口令/.test(raw)) {
+      return `${raw}（请点击右上角「🔑 口令 / API 设置」输入试用口令）`;
+    }
+    return raw;
+  }
+
+  function ensureAuthReady() {
+    if (state.requiresInviteCode && !state.inviteCode && !state.userApiKey) {
+      $('inviteCodeInput').value = '';
+      $('userApiKeyInput').value = '';
+      $('settingsModal').classList.remove('hidden');
+      showToast('🔒 首次使用请先输入试用口令（或填自己的 API Key）', 4000);
+      return false;
+    }
+    return true;
+  }
+
+  // 将上传图片规范压缩（最长边 <= 1080px，大幅加速移动端上传、降低 524 超时率）
+  function fileToResizedDataUrl(file, maxEdge = 1080) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('读取图片失败'));
@@ -193,12 +249,16 @@
       applyPresetToEditor(state.selectedPresetId);
 
       const badge = $('statusBadge');
+      state.requiresInviteCode = Boolean(data.requiresInviteCode);
+      badge.classList.remove('ok');
       if (state.userApiKey) {
         badge.textContent = '🟢 已连接（自定义 API Key）';
         badge.classList.add('ok');
-      } else if (data.hasServerKey) {
+      } else if (data.hasServerKey && (!data.requiresInviteCode || state.inviteCode)) {
         badge.textContent = `🟢 服务就绪 · ${data.seedreamModel}`;
         badge.classList.add('ok');
+      } else if (data.hasServerKey && data.requiresInviteCode) {
+        badge.textContent = '🔒 请输入试用口令解锁';
       } else {
         badge.textContent = '⚠️ 请在设置填入 API Key';
       }
@@ -458,25 +518,31 @@
 
   // ========= 核心 AI 动作调用 =========
   async function handleExpandAction() {
+    if (!ensureAuthReady()) return;
     const raw = $('rawActionInput').value.trim();
     if (!raw) {
       showToast('请先输入一句歌词、情绪或简单动作想法');
       return;
     }
+    showInlineError('leftErrorBar', '');
     try {
-      setLoading(true, '✨ 正在用豆包模型将歌词/想法扩写为具体肢体动作…');
+      setLoading(true, '正在扩写动作', true, $('expandActionBtn'));
       const data = await apiPost('/api/expand-action', { rawInput: raw });
       $('actionPromptInput').value = data.action_prompt || raw;
+      state.actionWasExpanded = true;
       checkEyePromptConflict();
-      showToast(`✨ 动作扩写完成（${(data.elapsedMs / 1000).toFixed(1)}s）`);
+      showToast(`✨ 动作扩写完成（${(data.elapsedMs / 1000).toFixed(1)}s），已写入中栏！`);
     } catch (err) {
-      showToast(`❌ ${err.message}`, 4500);
+      const msg = formatFriendlyError(err);
+      showInlineError('leftErrorBar', `动作扩写失败：${msg}`);
+      showToast(`❌ ${msg}`, 5000);
     } finally {
       setLoading(false);
     }
   }
 
   async function handleAnalyze() {
+    if (!ensureAuthReady()) return;
     if (!state.charImageDataUrl) {
       showToast('请先在左上角上传角色原图');
       return;
@@ -486,8 +552,9 @@
       return;
     }
 
+    showInlineError('leftErrorBar', '');
     try {
-      setLoading(true, '🧠 正在并行运行 Step 1A（画风反推）+ Step 1B（角色锚点与附加物识别）…');
+      setLoading(true, '正在并行解析画风与锚点', true, $('analyzeBtn'));
       const data = await apiPost('/api/analyze', {
         characterImage: state.charImageDataUrl,
         styleMode: state.styleMode,
@@ -501,22 +568,25 @@
       state.detectedItems = data.detected_items || [];
       renderDetectedItems();
 
-      // 始终将左栏最新输入的动作同步到中栏（修复切换新角色/新动作时残留旧词的问题）
+      // 若刚刚刚做过 AI 扩写，则保护中栏扩写结果不被左栏原文冲掉；否则同步左栏最新动作
       const rawAct = $('rawActionInput').value.trim();
-      if (rawAct) {
+      if (rawAct && !state.actionWasExpanded) {
         $('actionPromptInput').value = rawAct;
       }
       checkEyePromptConflict();
 
-      showToast(`✅ 并行解析完成（${(data.elapsedMs / 1000).toFixed(1)}s），可微调后直接生图！`);
+      showToast(`✅ 并行解析完成（${(data.elapsedMs / 1000).toFixed(1)}s），向下滑动即可生图！`);
     } catch (err) {
-      showToast(`❌ ${err.message}`, 4500);
+      const msg = formatFriendlyError(err);
+      showInlineError('leftErrorBar', `解析失败：${msg}`);
+      showToast(`❌ ${msg}`, 5500);
     } finally {
       setLoading(false);
     }
   }
 
   async function handleGenerate() {
+    if (!ensureAuthReady()) return;
     if (!state.charImageDataUrl) {
       showToast('请先上传角色原图');
       return;
@@ -534,8 +604,9 @@
     const keepItems = state.detectedItems.filter((x) => x.keep).map((x) => x.label);
     const removeItems = state.detectedItems.filter((x) => !x.keep).map((x) => x.label);
 
+    showInlineError('genErrorBar', '');
     try {
-      setLoading(true, '🚀 正在调用 Seedream 5.5 生成 2K 透明 PNG（通常 20–55 秒）', true);
+      setLoading(true, '正在生成 2K 透明立绘（约 20–55s，请勿切屏）', true, $('generateBtn'));
       const data = await apiPost('/api/generate', {
         characterImage: state.charImageDataUrl,
         styleImage: state.styleMode === 'custom' ? state.styleImageDataUrl : null,
@@ -559,8 +630,14 @@
       $('finalPromptPreview').textContent = data.finalPrompt || '';
       $('saveAsBtn').disabled = false;
       $('quickSaveDirBtn').disabled = false;
+      $('sharePhotoBtn').disabled = false;
       $('rerollBtn').disabled = false;
       $('zoomBtn').disabled = false;
+
+      // 移动端自动平滑滚到成品预览区
+      if (window.innerWidth <= 800) {
+        $('stageCanvas').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
 
       // 自动归档进本地 IndexedDB 资产库
       await dbPut('outputs', {
@@ -582,7 +659,9 @@
           : '';
       showToast(`🎉 生成成功！耗时 ${(data.elapsedMs / 1000).toFixed(1)}s ${quotaTip}`, 3500);
     } catch (err) {
-      showToast(`❌ ${err.message}`, 5000);
+      const msg = formatFriendlyError(err);
+      showInlineError('genErrorBar', `生成失败：${msg}`);
+      showToast(`❌ ${msg}`, 5500);
     } finally {
       setLoading(false);
     }
@@ -771,6 +850,35 @@
     }
   }
 
+  // 手机端：调用系统原生分享面板以直接“存储图像到相册”
+  async function handleShareToAlbum() {
+    if (!state.currentResultDataUrl) return;
+    try {
+      const blob = dataUrlToBlob(state.currentResultDataUrl);
+      const file = new File([blob], makeFilename(), { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: '2K 透明立绘 PNG' });
+        showToast('✅ 请在系统菜单点「存储图像」直接进相册！');
+        return;
+      }
+      showToast('可直接长按上方立绘图片 → 选择「存储到照片」', 4000);
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        showToast('可直接长按上方立绘图片 → 选择「存储到照片」', 4000);
+      }
+    }
+  }
+
+  function initMobileUIHints() {
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (isMobile) {
+      $('sharePhotoBtn').classList.remove('hidden');
+      $('mobileSaveHint').classList.remove('hidden');
+      $('quickSaveDirBtn').classList.add('hidden');
+      $('bindDirBtn').classList.add('hidden');
+    }
+  }
+
   // ========= 本地资产库渲染与复用 =========
   async function renderAssets() {
     const wrap = $('assetList');
@@ -812,6 +920,7 @@
           if (item.action_prompt) $('actionPromptInput').value = item.action_prompt;
           $('saveAsBtn').disabled = false;
           $('quickSaveDirBtn').disabled = false;
+          $('sharePhotoBtn').disabled = false;
           $('zoomBtn').disabled = false;
           showToast('✅ 已回填该成品立绘与对应参数！');
         } else if (state.assetTab === 'characters') {
@@ -971,8 +1080,12 @@
     bindZoomEvents();
 
     $('saveAsBtn').addEventListener('click', handleSaveAs);
+    $('sharePhotoBtn').addEventListener('click', handleShareToAlbum);
     $('bindDirBtn').addEventListener('click', handleBindDir);
     $('quickSaveDirBtn').addEventListener('click', handleQuickSaveToDir);
+    $('rawActionInput').addEventListener('input', () => {
+      state.actionWasExpanded = false;
+    });
 
     // 存入角色卡 / 画风配方
     $('saveCharAssetBtn').addEventListener('click', async () => {
@@ -1060,6 +1173,7 @@
   }
 
   bindEvents();
+  initMobileUIHints();
   initHealth();
   renderAssets();
   restoreBoundDir();
