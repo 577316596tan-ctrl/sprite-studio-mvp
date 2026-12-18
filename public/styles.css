@@ -463,6 +463,55 @@ body {
   background: rgba(124, 108, 255, 0.28);
 }
 
+/* 非阻断式软冲突提醒横幅（v1.1） */
+.conflict-banner {
+  margin-top: 6px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.conflict-banner.unlocked {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.42);
+}
+
+.conflict-text {
+  font-size: 11.5px;
+  color: #fde68a;
+  line-height: 1.45;
+}
+
+.conflict-banner.unlocked .conflict-text {
+  color: #bbf7d0;
+}
+
+.conflict-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-warn-soft {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+}
+
+.btn-warn-soft:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.34);
+}
+
+.conflict-banner.unlocked .btn-warn-soft {
+  background: rgba(34, 197, 94, 0.2);
+  color: #bbf7d0;
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
 .btn-lg { padding: 10px 16px; font-size: 13.5px; }
 .btn-sm { padding: 6px 11px; font-size: 12px; }
 .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 7px; }

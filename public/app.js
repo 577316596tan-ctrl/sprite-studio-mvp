@@ -11,6 +11,7 @@
     charImageDataUrl: null,
     styleImageDataUrl: null,
     detectedItems: [], // [{ label, type, keep }]
+    unlockEyeForExpression: false,
     currentResultDataUrl: null,
     currentResultMeta: null,
     currentBgMode: 'checker',
@@ -384,6 +385,35 @@
     });
   }
 
+  // ========= 非阻断式软冲突检测：瞳色锚点 vs 夸张眼部颜艺（v1.1） =========
+  const EYE_EXPR_REGEX = /(半月眼|趣眼|白眼|翻白眼|豆豆眼|星星眼|蚊香眼|爱心眼|死鱼眼|闭眼|紧闭双眼|眯眼|眯成缝|瞪眼|漫画眼|颜艺|><|＞＜|T_T|QwQ)/;
+  const EYE_LOCK_REGEX = /(蓝|红|紫|金|绿|粉|黄|棕|黑|白|银|灰|琥珀|宝石|异色)[^，,；;。]{0,6}(眼|瞳|双眸|眼眸)/;
+
+  function checkEyePromptConflict() {
+    const anchor = $('charAnchorInput').value || '';
+    const action = ($('actionPromptInput').value || '') + ' ' + ($('extraPromptInput').value || '');
+    const exprMatch = action.match(EYE_EXPR_REGEX);
+    const lockMatch = anchor.match(EYE_LOCK_REGEX);
+    const banner = $('eyeConflictBanner');
+    const textEl = $('eyeConflictText');
+    const btn = $('toggleEyeUnlockBtn');
+
+    if (exprMatch && lockMatch) {
+      banner.classList.remove('hidden');
+      banner.classList.toggle('unlocked', state.unlockEyeForExpression);
+      if (state.unlockEyeForExpression) {
+        textEl.textContent = `✅ 已为本次生图临时解除瞳色锁（「${lockMatch[0]}」），优先大胆呈现「${exprMatch[0]}」颜艺（不修改原角色卡）`;
+        btn.textContent = '↩ 恢复锁定原瞳色';
+      } else {
+        textEl.textContent = `💡 检测到软冲突：动作要求夸张颜艺「${exprMatch[0]}」，但角色锚点锁死了「${lockMatch[0]}」，可能压弱表情幅度。（不解绑也可直接生图）`;
+        btn.textContent = '✨ 一键临时解绑瞳色';
+      }
+    } else {
+      banner.classList.add('hidden');
+      state.unlockEyeForExpression = false;
+    }
+  }
+
   // ========= 渲染附加物 Chips =========
   function renderDetectedItems() {
     const sec = $('itemsSection');
@@ -418,6 +448,7 @@
       setLoading(true, '✨ 正在用豆包模型将歌词/想法扩写为具体肢体动作…');
       const data = await apiPost('/api/expand-action', { rawInput: raw });
       $('actionPromptInput').value = data.action_prompt || raw;
+      checkEyePromptConflict();
       showToast(`✨ 动作扩写完成（${(data.elapsedMs / 1000).toFixed(1)}s）`);
     } catch (err) {
       showToast(`❌ ${err.message}`, 4500);
@@ -456,6 +487,7 @@
       if (rawAct) {
         $('actionPromptInput').value = rawAct;
       }
+      checkEyePromptConflict();
 
       showToast(`✅ 并行解析完成（${(data.elapsedMs / 1000).toFixed(1)}s），可微调后直接生图！`);
     } catch (err) {
@@ -490,6 +522,7 @@
         styleImage: state.styleMode === 'custom' ? state.styleImageDataUrl : null,
         useDualRef: $('dualRefToggle').checked,
         sameStyleDiff: state.styleMode === 'same',
+        unlockEyeForExpression: state.unlockEyeForExpression,
         character_anchor: $('charAnchorInput').value.trim(),
         action_prompt: actionPrompt,
         style_prompt: $('stylePromptInput').value.trim(),
@@ -872,6 +905,20 @@
     $('analyzeBtn').addEventListener('click', handleAnalyze);
     $('generateBtn').addEventListener('click', handleGenerate);
     $('rerollBtn').addEventListener('click', handleGenerate);
+
+    // 实时软冲突监听
+    ['charAnchorInput', 'actionPromptInput', 'extraPromptInput'].forEach((id) => {
+      $(id).addEventListener('input', checkEyePromptConflict);
+    });
+    $('toggleEyeUnlockBtn').addEventListener('click', () => {
+      state.unlockEyeForExpression = !state.unlockEyeForExpression;
+      checkEyePromptConflict();
+      showToast(
+        state.unlockEyeForExpression
+          ? '✨ 已临时解绑瞳色锁，大胆释放漫画颜艺！'
+          : '已恢复锁定角色原瞳色'
+      );
+    });
 
     document.querySelectorAll('.bg-btn').forEach((b) => {
       b.addEventListener('click', () => switchBgMode(b.dataset.bg));

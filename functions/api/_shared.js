@@ -82,6 +82,22 @@ function stripLeadingTag(str) {
   return (str || '').trim().replace(/^【[^】]{1,20}】[：:]\s*/, '').trim();
 }
 
+function stripEyeColorLock(anchorText) {
+  if (!anchorText) return '';
+  const parts = anchorText.split(/([，,；;。])/);
+  const eyeColorPattern = /(瞳色|异色瞳|双眸|眼眸|眼睛|瞳孔)/;
+  const out = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const seg = parts[i] || '';
+    const sep = parts[i + 1] || '';
+    if (seg.trim() && eyeColorPattern.test(seg) && !/(眼罩|眼镜|发饰|衣|裙|尾|翼)/.test(seg)) {
+      continue;
+    }
+    out.push(seg + sep);
+  }
+  return out.join('').replace(/^[，,；;。\s]+|[，,；;\s]+$/g, '');
+}
+
 export function assembleSeedreamPrompt({
   character_anchor,
   action_prompt,
@@ -92,18 +108,25 @@ export function assembleSeedreamPrompt({
   remove_items = [],
   has_style_ref = false,
   same_style_diff = false,
+  unlock_eye_for_expression = false,
   transparent = true
 }) {
   const cleanAction = stripLeadingTag(action_prompt) || '自然生动的正面微侧全身站姿，神态明朗';
   const cleanExtra = (extra_instructions || '').trim();
+  const effectiveAnchor = unlock_eye_for_expression
+    ? stripEyeColorLock(character_anchor)
+    : (character_anchor || '').trim();
   const removeClause = remove_items.length ? `，务必去掉原图中的${remove_items.join('、')}` : '';
   const keepClause = keep_items.length ? `，同时保留原图中的${keep_items.join('、')}` : '';
+  const eyeReleaseClause = unlock_eye_for_expression
+    ? '；特别注意：已解除原图眼部瞳孔锁定，请完全释放眼部与眉眼的夸张漫画颜艺表现力（如按动作要求直接画成纯白半月眼、豆豆眼、><眼、闭眼等，不必保留原图常规瞳孔！）'
+    : '';
 
   const leadLine = same_style_diff
-    ? `请严格以参考图中的角色为主体，100% 保留她的发型发色、头饰、全套服装细节以及原图原本的绘画风格与上色质感，绝不更换衣服${removeClause}${keepClause}。`
+    ? `请严格以参考图中的角色为主体，100% 保留她的发型发色、头饰、全套服装细节以及原图原本的绘画风格与上色质感，绝不更换衣服${removeClause}${keepClause}${eyeReleaseClause}。`
     : has_style_ref
-    ? `请严格以第一张图中的角色为主体，100% 保留其五官基础、发色、发型、标志性特征及全套服装细节，绝对不要更换任何衣服${removeClause}${keepClause}；绝对不要使用第二张图的任何人物外貌、发色、服装、配饰、手持道具或场景元素，第二张图仅用于参考其绘画画风、线稿风格与上色质感。`
-    : `请严格以参考图中的角色为主体，100% 保留其五官基础、发色、发型、标志性特征及全套服装细节，绝对不要更换任何衣服${removeClause}${keepClause}。`;
+    ? `请严格以第一张图中的角色为主体，100% 保留其脸型辨识度、发色、发型、标志性特征及全套服装细节，绝对不要更换任何衣服${removeClause}${keepClause}${eyeReleaseClause}；绝对不要使用第二张图的任何人物外貌、发色、服装、配饰、手持道具或场景元素，第二张图仅用于参考其绘画画风、线稿风格与上色质感。`
+    : `请严格以参考图中的角色为主体，100% 保留其脸型辨识度、发色、发型、标志性特征及全套服装细节，绝对不要更换任何衣服${removeClause}${keepClause}${eyeReleaseClause}。`;
 
   const bgRule = transparent
     ? '单人完整全身立绘居中构图，头顶、指尖、飘扬发丝与鞋底四周留出充足安全空白，绝不被画框裁切；干净纯透明无背景，画面中绝对禁止出现任何地面阴影、外围白色柔光雾气、光晕粒子、场景物体、文字或水印。'
@@ -113,8 +136,8 @@ export function assembleSeedreamPrompt({
     leadLine,
     `【核心动作与表情（最高执行优先级）】：${cleanAction}。如动作中要求夸张漫画颜艺（如半月眼、白眼、豆豆眼、鼓脸、炸毛翘起、夸张肢体），必须优先大胆完整呈现，不受原图常规眼神或顺毛姿态束缚。`
   ];
-  if (character_anchor && character_anchor.trim()) {
-    lines.push(`【角色服饰与特征锁定】：${character_anchor.trim()}`);
+  if (effectiveAnchor) {
+    lines.push(`【角色服饰与特征锁定】：${effectiveAnchor}`);
   }
   if (!same_style_diff) {
     lines.push(`【目标画风与上色】：${(style_prompt || PRESET_STYLES.watercolor.style_prompt).trim()}`);

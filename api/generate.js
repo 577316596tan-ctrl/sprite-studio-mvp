@@ -19,6 +19,7 @@ module.exports = async function handler(req, res) {
       styleImage = null,
       useDualRef = true,
       sameStyleDiff = false,
+      unlockEyeForExpression = false,
       character_anchor = '',
       action_prompt = '',
       style_prompt = '',
@@ -50,6 +51,7 @@ module.exports = async function handler(req, res) {
       remove_items,
       has_style_ref: hasStyleRef,
       same_style_diff: Boolean(sameStyleDiff),
+      unlock_eye_for_expression: Boolean(unlockEyeForExpression),
       transparent
     });
 

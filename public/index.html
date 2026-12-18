@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>一键立绘生成器 · Sprite Studio v1.0</title>
+  <title>一键立绘生成器 · Sprite Studio v1.1</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
     <div class="brand">
       <span class="brand-logo">✨</span>
       <div>
-        <h1>一键立绘生成器 <span class="ver-tag">v1.0 MVP</span></h1>
+        <h1>一键立绘生成器 <span class="ver-tag">v1.1</span></h1>
         <p class="brand-sub">并行双分支解耦工作流 · VLM 反推画风 + 角色锚点 + Seedream 5.5 2K 原生透明立绘</p>
       </div>
     </div>
@@ -172,6 +172,14 @@
           rows="2"
           placeholder="可自由补充任意特别要求，如：双马尾夸张翘起、保留小虎牙、半身构图、特别强调某个配饰细节…"
         ></textarea>
+
+        <!-- 非阻断式软冲突检测横幅（v1.1 核心迭代） -->
+        <div id="eyeConflictBanner" class="conflict-banner hidden">
+          <div id="eyeConflictText" class="conflict-text"></div>
+          <div class="conflict-actions">
+            <button id="toggleEyeUnlockBtn" type="button" class="btn btn-warn-soft btn-xs">✨ 一键临时解绑瞳色</button>
+          </div>
+        </div>
       </div>
 
       <!-- 生成参数与触发区 -->
