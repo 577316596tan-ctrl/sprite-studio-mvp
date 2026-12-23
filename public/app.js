@@ -1,6 +1,24 @@
-// 一键立绘生成器 · Sprite Studio v1.0 前端核心逻辑
+// 一键立绘生成器 · Sprite Studio v1.2.0 前端核心逻辑（兼容安卓/华为旧版 Chrome 内核）
 (() => {
   const $ = (id) => document.getElementById(id);
+
+  function safeStorageGet(key) {
+    try {
+      return window.localStorage ? window.localStorage.getItem(key) || '' : '';
+    } catch (e) {
+      return '';
+    }
+  }
+  function safeStorageSet(key, val) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(key, val);
+    } catch (e) {}
+  }
+  function safeStorageRemove(key) {
+    try {
+      if (window.localStorage) window.localStorage.removeItem(key);
+    } catch (e) {}
+  }
 
   // ========= 全局状态 =========
   const state = {
@@ -24,8 +42,8 @@
     // 绑定的本地保存目录句柄（File System Access API）
     boundDirHandle: null,
     // 认证设置（绝不在前端硬编码真实口令，防外人白嫖！）
-    inviteCode: localStorage.getItem('sprite_invite_code') || '',
-    userApiKey: localStorage.getItem('sprite_user_api_key') || '',
+    inviteCode: safeStorageGet('sprite_invite_code'),
+    userApiKey: safeStorageGet('sprite_user_api_key'),
     requiresInviteCode: false,
     // 标记动作是否刚被 AI 扩写（防止点「并行解析」误覆盖已扩写的动作！）
     actionWasExpanded: false
@@ -262,8 +280,8 @@
       } else {
         badge.textContent = '⚠️ 请在设置填入 API Key';
       }
-    } catch {
-      $('statusBadge').textContent = '🔴 服务未连接';
+    } catch (e) {
+      $('statusBadge').textContent = '🔴 服务未连接（点此或右上角设置重试）';
     }
   }
 
@@ -327,7 +345,7 @@
   function setupDropzone(zoneEl, inputEl, onFile) {
     zoneEl.addEventListener('click', () => inputEl.click());
     inputEl.addEventListener('change', async (e) => {
-      const f = e.target.files?.[0];
+      const f = e.target.files && e.target.files[0];
       if (f) await onFile(f);
     });
     zoneEl.addEventListener('dragover', (e) => {
@@ -338,14 +356,14 @@
     zoneEl.addEventListener('drop', async (e) => {
       e.preventDefault();
       zoneEl.classList.remove('dragover');
-      const f = e.dataTransfer?.files?.[0];
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (f && f.type.startsWith('image/')) await onFile(f);
     });
   }
 
   // 全局粘贴图片自动填进角色原图（若当前不在输入框里）
   window.addEventListener('paste', async (e) => {
-    const items = e.clipboardData?.items || [];
+    const items = (e.clipboardData && e.clipboardData.items) || [];
     for (const item of items) {
       if (item.type.startsWith('image/')) {
         const f = item.getAsFile();
@@ -751,7 +769,7 @@
 
     $('uploadSceneBtn').addEventListener('click', () => $('sceneFileInput').click());
     $('sceneFileInput').addEventListener('change', (e) => {
-      const f = e.target.files?.[0];
+      const f = e.target.files && e.target.files[0];
       if (!f) return;
       const url = URL.createObjectURL(f);
       $('sceneBgImg').src = url;
@@ -799,7 +817,7 @@
         $('bindDirBtn').textContent = `📂 已记住：${rec.handle.name}`;
         $('quickSaveDirBtn').textContent = `⚡ 存进「${rec.handle.name}」`;
       }
-    } catch {
+    } catch (e) {
       // 忽略不支持持久化的旧浏览器
     }
   }
@@ -954,6 +972,7 @@
     $('tabCustom').classList.toggle('active', mode === 'custom');
     $('tabSame').classList.toggle('active', mode === 'same');
     $('presetStylePane').classList.toggle('hidden', mode !== 'preset');
+    if ($('presetStyleTip')) $('presetStyleTip').classList.toggle('hidden', mode !== 'preset');
     $('customStylePane').classList.toggle('hidden', mode !== 'custom');
     $('sameStylePane').classList.toggle('hidden', mode !== 'same');
   }
@@ -1147,29 +1166,39 @@
       });
     });
 
-    // 设置弹窗
-    $('settingsBtn').addEventListener('click', () => {
+    // 设置弹窗（点击状态胶囊或设置按钮均可打开）
+    const openSettingsModal = () => {
       $('inviteCodeInput').value = state.inviteCode;
       $('userApiKeyInput').value = state.userApiKey;
       $('settingsModal').classList.remove('hidden');
-    });
+    };
+    $('settingsBtn').addEventListener('click', openSettingsModal);
+    $('statusBadge').addEventListener('click', openSettingsModal);
     $('closeSettingsModal').addEventListener('click', () => $('settingsModal').classList.add('hidden'));
     $('saveSettingsBtn').addEventListener('click', () => {
       state.inviteCode = $('inviteCodeInput').value.trim();
       state.userApiKey = $('userApiKeyInput').value.trim();
-      localStorage.setItem('sprite_invite_code', state.inviteCode);
-      localStorage.setItem('sprite_user_api_key', state.userApiKey);
+      safeStorageSet('sprite_invite_code', state.inviteCode);
+      safeStorageSet('sprite_user_api_key', state.userApiKey);
       $('settingsModal').classList.add('hidden');
       initHealth();
       showToast('✅ 设置已保存');
     });
     $('clearSettingsBtn').addEventListener('click', () => {
       state.userApiKey = '';
-      localStorage.removeItem('sprite_user_api_key');
+      safeStorageRemove('sprite_user_api_key');
       $('userApiKeyInput').value = '';
       initHealth();
       showToast('已清空自定义 API Key');
     });
+
+    const updateGenBtnLabel = () => {
+      const sz = $('sizeSelect').value;
+      const price = sz === '1K' ? '约 ¥0.15' : '约 ¥0.29';
+      $('generateBtn').textContent = `🚀 ② 生成 ${sz} 透明 PNG 立绘（${price}）`;
+    };
+    $('sizeSelect').addEventListener('change', updateGenBtnLabel);
+    updateGenBtnLabel();
   }
 
   bindEvents();

@@ -21,6 +21,11 @@
   padding: 0;
 }
 
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   background: var(--bg);
@@ -101,6 +106,7 @@ body {
   background: #1d2230;
   border: 1px solid var(--border);
   color: var(--text-muted);
+  cursor: pointer;
 }
 
 .status-pill.ok {
@@ -142,6 +148,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel-header {
@@ -173,6 +181,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .card-title-row {
@@ -692,7 +702,10 @@ body {
 
 .scene-bg {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -725,7 +738,10 @@ body {
 
 .stage-loading {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(14, 16, 23, 0.78);
   backdrop-filter: blur(4px);
   display: flex;
@@ -841,18 +857,26 @@ body {
 
 .asset-del:hover { color: var(--danger); }
 
-/* 弹窗 */
+/* 弹窗（显式 top/right/bottom/left 与 max-width，兼容旧版安卓/华为 Chrome） */
 .modal {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 100;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
 }
 
 .modal-backdrop {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(5, 7, 12, 0.72);
   backdrop-filter: blur(3px);
 }
@@ -860,15 +884,20 @@ body {
 .modal-dialog {
   position: relative;
   z-index: 2;
-  width: min(460px, 92vw);
+  width: 92vw;
+  max-width: 460px;
+  max-height: 90vh;
+  overflow-y: auto;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 14px;
-  overflow: hidden;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
 }
 
-.modal-lg { width: min(680px, 94vw); }
+.modal-lg {
+  width: 94vw;
+  max-width: 680px;
+}
 
 .modal-header, .modal-footer {
   padding: 12px 16px;
@@ -1022,4 +1051,68 @@ body {
   font-size: 13px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   z-index: 200;
+  max-width: 90vw;
+  text-align: center;
+}
+
+/* 移动端与 360px 安卓/华为窄屏专项适配（含旧版 Chrome <84 无 flex gap 兜底） */
+@media (max-width: 600px) {
+  .topbar {
+    padding: 10px 12px;
+  }
+  .brand {
+    width: 100%;
+    align-items: flex-start;
+  }
+  .brand-logo {
+    flex-shrink: 0;
+    margin-right: 4px;
+  }
+  .brand-sub {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  .topbar-actions {
+    width: 100%;
+    margin-top: 6px;
+  }
+  .topbar-actions > * {
+    margin-right: 6px;
+    margin-bottom: 6px;
+  }
+  .workspace {
+    padding: 10px 10px 20px;
+    gap: 10px;
+  }
+  .panel {
+    padding: 11px;
+  }
+  .panel > * + * {
+    margin-top: 10px;
+  }
+  .card {
+    padding: 10px;
+  }
+  .card-title-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .seg-tabs {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .gen-btn-group {
+    flex-direction: column;
+  }
+  .gen-btn-group > * + * {
+    margin-top: 8px;
+  }
+  .btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+  }
+  .stage {
+    height: 360px;
+  }
 }
