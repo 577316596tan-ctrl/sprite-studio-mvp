@@ -9,6 +9,7 @@ export async function onRequestPost({ request, env }) {
       useDualRef = true,
       sameStyleDiff = false,
       unlockEyeForExpression = false,
+      cameraAngle = 'auto',
       character_anchor = '',
       action_prompt = '',
       style_prompt = '',
@@ -37,6 +38,7 @@ export async function onRequestPost({ request, env }) {
       has_style_ref: hasStyleRef,
       same_style_diff: Boolean(sameStyleDiff),
       unlock_eye_for_expression: Boolean(unlockEyeForExpression),
+      camera_angle: cameraAngle,
       transparent
     });
 

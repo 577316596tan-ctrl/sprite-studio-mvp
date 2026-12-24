@@ -46,7 +46,9 @@
     userApiKey: safeStorageGet('sprite_user_api_key'),
     requiresInviteCode: false,
     // 标记动作是否刚被 AI 扩写（防止点「并行解析」误覆盖已扩写的动作！）
-    actionWasExpanded: false
+    actionWasExpanded: false,
+    // 镜头朝向快选（v1.2.2）
+    cameraAngle: 'auto'
   };
 
   // ========= IndexedDB 本地工作台资产库（含持久化保存目录句柄，零服务器开销） =========
@@ -545,7 +547,10 @@
     showInlineError('leftErrorBar', '');
     try {
       setLoading(true, '正在扩写动作', true, $('expandActionBtn'));
-      const data = await apiPost('/api/expand-action', { rawInput: raw });
+      const data = await apiPost('/api/expand-action', {
+        rawInput: raw,
+        cameraAngle: state.cameraAngle
+      });
       $('actionPromptInput').value = data.action_prompt || raw;
       state.actionWasExpanded = true;
       checkEyePromptConflict();
@@ -631,6 +636,7 @@
         useDualRef: $('dualRefToggle').checked,
         sameStyleDiff: state.styleMode === 'same',
         unlockEyeForExpression: state.unlockEyeForExpression,
+        cameraAngle: state.cameraAngle,
         character_anchor: $('charAnchorInput').value.trim(),
         action_prompt: actionPrompt,
         style_prompt: $('stylePromptInput').value.trim(),
@@ -1104,6 +1110,15 @@
     $('quickSaveDirBtn').addEventListener('click', handleQuickSaveToDir);
     $('rawActionInput').addEventListener('input', () => {
       state.actionWasExpanded = false;
+    });
+
+    document.querySelectorAll('.angle-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        state.cameraAngle = chip.dataset.angle || 'auto';
+        document.querySelectorAll('.angle-chip').forEach((c) => {
+          c.classList.toggle('active', c === chip);
+        });
+      });
     });
 
     // 存入角色卡 / 画风配方

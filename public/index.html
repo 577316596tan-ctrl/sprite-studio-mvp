@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>一键立绘生成器 · Sprite Studio v1.2</title>
-  <link rel="stylesheet" href="/styles.css?v=1.2.0" />
+  <link rel="stylesheet" href="/styles.css?v=1.2.2" />
 </head>
 <body>
   <!-- 顶部导航 -->
@@ -12,7 +12,7 @@
     <div class="brand">
       <span class="brand-logo">✨</span>
       <div>
-        <h1>一键立绘生成器 <span class="ver-tag">v1.2.1</span></h1>
+        <h1>一键立绘生成器 <span class="ver-tag">v1.2.2</span></h1>
         <p class="brand-sub">并行双分支解耦工作流 · VLM 反推画风 + 角色锚点 + Seedream 5.5 2K 原生透明立绘</p>
       </div>
     </div>
@@ -96,6 +96,17 @@
         <div class="card-title-row">
           <label class="card-label" for="rawActionInput">3. 动作 / 表情（支持直接写歌词）</label>
           <button id="expandActionBtn" class="btn btn-accent-soft btn-xs">✨ AI 扩写为动作</button>
+        </div>
+        <div class="angle-bar">
+          <span class="angle-label">🎬 镜头朝向：</span>
+          <div id="cameraAngleChips" class="angle-chips">
+            <button type="button" class="angle-chip active" data-angle="auto">自动</button>
+            <button type="button" class="angle-chip" data-angle="front">正面看镜头</button>
+            <button type="button" class="angle-chip" data-angle="profile_left">90°纯侧面朝左</button>
+            <button type="button" class="angle-chip" data-angle="profile_right">90°纯侧面朝右</button>
+            <button type="button" class="angle-chip" data-angle="three_quarter_away">3/4侧身望远方</button>
+            <button type="button" class="angle-chip" data-angle="back_glance">背影回眸</button>
+          </div>
         </div>
         <textarea
           id="rawActionInput"
@@ -377,6 +388,6 @@
   <!-- 全局轻提示 Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/app.js?v=1.2.0"></script>
+  <script src="/app.js?v=1.2.2"></script>
 </body>
 </html>

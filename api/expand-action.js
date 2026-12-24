@@ -1,4 +1,4 @@
-const { PROMPT_ACTION_EXPANDER } = require('../lib/prompts');
+const { PROMPT_ACTION_EXPANDER, CAMERA_ANGLE_RULES } = require('../lib/prompts');
 const { getConfig, callArkVLM, sendJson, readJsonBody } = require('../lib/ark');
 
 module.exports = async function handler(req, res) {
@@ -8,7 +8,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = await readJsonBody(req);
-    const { rawInput = '', userApiKey = '', inviteCode = '' } = body;
+    const { rawInput = '', cameraAngle = 'auto', userApiKey = '', inviteCode = '' } = body;
 
     if (!rawInput.trim()) {
       return sendJson(res, 400, { error: '请先输入一句歌词、情绪或简单动作想法' });
@@ -16,7 +16,9 @@ module.exports = async function handler(req, res) {
 
     const cfg = getConfig(userApiKey, inviteCode);
     const startMs = Date.now();
-    const promptText = `${PROMPT_ACTION_EXPANDER}\n\n用户输入：“${rawInput.trim()}”`;
+    const angleRule = CAMERA_ANGLE_RULES[cameraAngle] || '';
+    const anglePrompt = angleRule ? `\n用户指定镜头机位要求（务必严格遵守）：${angleRule}` : '';
+    const promptText = `${PROMPT_ACTION_EXPANDER}${anglePrompt}\n\n用户输入：“${rawInput.trim()}”`;
     const resVlm = await callArkVLM({ cfg, promptText });
 
     sendJson(res, 200, {

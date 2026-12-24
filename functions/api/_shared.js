@@ -70,11 +70,24 @@ export const PROMPT_CHARACTER_EXTRACTOR = `【Role】
   "detected_items": []
 }`;
 
+export const CAMERA_ANGLE_RULES = {
+  auto: '',
+  front: '正面或微侧全身视角，身体与面部面向镜头，眼神自然直视观众。',
+  profile_left:
+    '90度纯正侧面全身立绘（Full Side Profile），身体与侧脸轮廓完全朝向画面左侧，仅展示单侧侧脸，视线远远望向画面左侧远方，严禁转头或转眼看向镜头。',
+  profile_right:
+    '90度纯正侧面全身立绘（Full Side Profile），身体与侧脸轮廓完全朝向画面右侧，仅展示单侧侧脸，视线远远望向画面右侧远方，严禁转头或转眼看向镜头。',
+  three_quarter_away:
+    '四分之三侧身全身立绘，眼神自然望向画外远方而非镜头，严禁直视镜头，营造故事感分镜氛围。',
+  back_glance:
+    '全身背影回眸视角，身体基本背对镜头展现后背服饰轮廓，头部微微侧转回眸，眼神柔和自然。'
+};
+
 export const PROMPT_ACTION_EXPANDER = `【Role】
 你是一位资深二次元手书与漫剧分镜导演，负责将用户输入的简短情绪词、歌词或模糊想法扩写为「高生动度单人全身立绘肢体动作与微表情描述」（拒绝僵硬人偶站桩）。
 
 【Rules】
-1. 必须落到相机拍得到的自然力学与故事感细节：身体朝向与重心倾斜（如微侧身、一脚轻快前迈）、左右手明确分工的动作、受动作带动的发丝/衣摆微动态、头部角度与带活人感的眉眼嘴型微表情。
+1. 必须落到相机拍得到的自然力学与故事感细节：严格遵循用户指定的机位朝向、视线方向与站姿状态（例如纯侧面朝左不看镜头时绝不写成看镜头、原地站立时不强行迈步）；明确左右手分工与手指状态、发丝/衣摆微动态及自然活人感微表情。
 2. 歌词含“穿上新衣”等词须转译为整理/展示身上现有衣服的动作，绝不换装。
 3. 【绝对禁止项】：严禁输出任何房间、桌面、任务栏、家具、天气、地面阴影或背景环境词；严禁写入画风词。
 
@@ -115,6 +128,7 @@ export function assembleSeedreamPrompt({
   has_style_ref = false,
   same_style_diff = false,
   unlock_eye_for_expression = false,
+  camera_angle = 'auto',
   transparent = true
 }) {
   const cleanAction = stripLeadingTag(action_prompt) || '自然生动的正面微侧全身站姿，神态明朗';
@@ -146,6 +160,10 @@ export function assembleSeedreamPrompt({
   if (!same_style_diff) {
     lines.push(`【目标画风与上色（强画风重绘）】：${(style_prompt || PRESET_STYLES.watercolor.style_prompt).trim()}`);
     lines.push(`【画风避坑约束】：${(negative_style || PRESET_STYLES.watercolor.negative_style).trim()}`);
+  }
+  const angleRule = CAMERA_ANGLE_RULES[camera_angle] || '';
+  if (angleRule) {
+    lines.push(`【镜头机位与视线铁律（最高执行优先级）】：${angleRule}`);
   }
   lines.push(actionLine);
   if (effectiveAnchor) {
